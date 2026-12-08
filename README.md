@@ -80,6 +80,7 @@ flyrank-w3-a2/
 ├── tasks.db                 # Auto-created at runtime (git-ignored)
 │
 └── docs/
+    ├── db-browser.png       # DB Browser for SQLite screenshot
     ├── swagger-ui.png       # Swagger UI screenshot
     └── stage4_queries.sql   # Stage 4 manual SQL exploration queries & results
 ```
@@ -157,8 +158,7 @@ SELECT * FROM tasks WHERE done = 1;
 After running `UPDATE tasks SET done = 1;` directly against `tasks.db`, calling `GET http://127.0.0.1:8000/tasks` immediately returned all three tasks with `"done": true` with zero server restart.
 
 ### Database Viewer Screenshot (DB Browser for SQLite)
-> **Note:** Open `tasks.db` in **DB Browser for SQLite** and place your screenshot at `docs/db-browser.png`, then embed it here:
-> `![DB Browser for SQLite](docs/db-browser.png)`
+![DB Browser for SQLite](docs/db-browser.png)
 
 ---
 
