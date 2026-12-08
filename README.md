@@ -95,7 +95,7 @@ flyrank-w3-a2/
 
 ### 1. Clone the Repository
 ```powershell
-git clone https://github.com/shivbhardwaj18/flyrank-w2-crud-api.git
+git clone https://github.com/shivbhardwaj18/flyrank-w3-a2.git
 cd flyrank-w2-crud-api
 ```
 
