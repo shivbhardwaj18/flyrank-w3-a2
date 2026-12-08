@@ -70,16 +70,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# In-memory storage with initial sample tasks
-tasks = [
-    {"id": 1, "title": "Learn Python", "done": False},
-    {"id": 2, "title": "Learn FastAPI", "done": False},
-    {"id": 3, "title": "Build CRUD API", "done": True},
-]
-
-# ID counter to ensure IDs never collide even after deletions
-id_counter = 3
-
 
 # --- Schemas ---
 
@@ -288,17 +278,27 @@ def create_task(payload: TaskCreate):
     description="Updates title and/or done status of an existing task by ID."
 )
 def update_task(id: int, payload: TaskUpdate):
-    task = next((t for t in tasks if t["id"] == id), None)
-    if task is None:
-        return JSONResponse(
-            status_code=404,
-            content={"error": f"Task {id} not found"}
+    with get_connection() as conn:
+        existing = conn.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (id,),
+        ).fetchone()
+        if existing is None:
+            return JSONResponse(
+                status_code=404,
+                content={"error": f"Task {id} not found"}
+            )
+        new_title = payload.title if payload.title is not None else existing["title"]
+        new_done = int(payload.done) if payload.done is not None else existing["done"]
+        conn.execute(
+            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+            (new_title, new_done, id),
         )
-    if payload.title is not None:
-        task["title"] = payload.title
-    if payload.done is not None:
-        task["done"] = payload.done
-    return task
+        updated = conn.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (id,),
+        ).fetchone()
+    return row_to_task(updated)
 
 
 @app.delete(
@@ -313,11 +313,11 @@ def update_task(id: int, payload: TaskUpdate):
     description="Deletes a task by ID. Returns HTTP 204 with an empty body."
 )
 def delete_task(id: int):
-    task = next((t for t in tasks if t["id"] == id), None)
-    if task is None:
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM tasks WHERE id = ?", (id,))
+    if cursor.rowcount == 0:
         return JSONResponse(
             status_code=404,
             content={"error": f"Task {id} not found"}
         )
-    tasks.remove(task)
     return Response(status_code=204)
