@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 .env
+tasks.db
+tasks.db-journal
+tasks.db-wal
+tasks.db-shm
+

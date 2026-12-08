@@ -1,13 +1,65 @@
+import sqlite3
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import List, Optional
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
+DB_PATH = Path(__file__).resolve().parent / "tasks.db"
+
+SEED_TASKS = [
+    ("Learn Python", 0),
+    ("Learn FastAPI", 0),
+    ("Build CRUD API", 1),
+]
+
+
+def get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def row_to_task(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "done": bool(row["done"]),
+    }
+
+
+def init_db() -> None:
+    with get_connection() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                done BOOLEAN NOT NULL DEFAULT 0
+            )
+            """
+        )
+        count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        if count == 0:
+            conn.executemany(
+                "INSERT INTO tasks (title, done) VALUES (?, ?)",
+                SEED_TASKS,
+            )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="Task Management CRUD API",
-    description="FlyRank Backend Track — W2 A1: In-memory Task Management CRUD API built with FastAPI and Uvicorn.",
-    version="1.0.0",
+    description="FlyRank Backend Track — W3 A2: Task Management CRUD API backed by SQLite.",
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
 # In-memory storage with initial sample tasks
