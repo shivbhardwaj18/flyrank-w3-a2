@@ -263,15 +263,16 @@ def get_task(id: int):
     description="Creates a new task. Automatically assigns next available ID and sets done to false."
 )
 def create_task(payload: TaskCreate):
-    global id_counter
-    id_counter += 1
-    new_task = {
-        "id": id_counter,
-        "title": payload.title,
-        "done": False
-    }
-    tasks.append(new_task)
-    return JSONResponse(status_code=201, content=new_task)
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "INSERT INTO tasks (title, done) VALUES (?, ?)",
+            (payload.title, 0),
+        )
+        row = conn.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (cursor.lastrowid,),
+        ).fetchone()
+    return JSONResponse(status_code=201, content=row_to_task(row))
 
 
 @app.put(
