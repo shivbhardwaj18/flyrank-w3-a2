@@ -1,7 +1,7 @@
 import sqlite3
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterator, List, Optional
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -16,10 +16,18 @@ SEED_TASKS = [
 ]
 
 
-def get_connection() -> sqlite3.Connection:
+@contextmanager
+def get_connection() -> Iterator[sqlite3.Connection]:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def row_to_task(row: sqlite3.Row) -> dict:
@@ -210,10 +218,12 @@ def read_health():
     response_model=List[TaskResponse],
     tags=["Tasks"],
     summary="Get All Tasks",
-    description="Returns the full list of tasks currently stored in memory."
+    description="Returns the full list of tasks stored in the SQLite database."
 )
 def get_tasks():
-    return tasks
+    with get_connection() as conn:
+        rows = conn.execute("SELECT id, title, done FROM tasks ORDER BY id").fetchall()
+    return [row_to_task(row) for row in rows]
 
 
 @app.get(
@@ -227,13 +237,17 @@ def get_tasks():
     description="Returns a single task by its integer ID. Returns 404 if not found."
 )
 def get_task(id: int):
-    task = next((t for t in tasks if t["id"] == id), None)
-    if task is None:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (id,),
+        ).fetchone()
+    if row is None:
         return JSONResponse(
             status_code=404,
             content={"error": f"Task {id} not found"}
         )
-    return task
+    return row_to_task(row)
 
 
 @app.post(
